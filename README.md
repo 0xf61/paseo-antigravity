@@ -73,7 +73,7 @@ The snapshot reports observed state, not a diagnosis of the model service:
 - `openPrompts === 0` while the turn remains active: the native prompt has returned, but the SDK may still be waiting for tools or other completion signals. A subsequent steer can increase this count again.
 - An existing empty/tool-only end notice means the turn ended without the expected final text, rather than necessarily still running.
 
-`[antigravity:stop]` logs track explicit Stop requests separately. Stop now has a local request-delivery fallback (5 seconds by default, plus timer scheduling), independent of the blocked write queue. Once the cancel reaches the transport, the existing per-target cancellation deadline still applies. These phases can overlap or run in sequence, followed by process-group cleanup; this is not a promise that every Stop finishes within exactly 5 seconds. Rejected and idle Stop requests must not arm a new deadline. A prompt still queued inside the SDK, with no started turn or observed cancellable work, remains outside this new guarantee.
+`[antigravity:stop]` logs track explicit Stop requests separately. Stop now has a local request-delivery fallback (5 seconds by default, plus timer scheduling), independent of the blocked write queue. SDK completion does not release this deadline until the cancel's local pipe write also succeeds; a completed native turn or a large blocked approval/form reply cannot bypass it. This does not prove that the CLI processed the cancel. Once the cancel reaches the transport, the existing per-target cancellation deadline still applies. These phases can overlap or run in sequence, followed by process-group cleanup; this is not a promise that every Stop finishes within exactly 5 seconds. Rejected and truly idle Stop requests must not arm a new deadline; a pending local write is still work even if the turn has ended. A prompt still queued inside the SDK, with no started turn or observed cancellable work, remains outside this new guarantee.
 
 Recovery has three safety gates:
 
@@ -142,7 +142,8 @@ Google's Antigravity team has clarified that external clients are only supported
 ## Known Boundaries
 
 - Earlier than `agy 1.5.15` is unsupported; provider status and each new connection check the minimum version. `1.5.16` is recommended for its upstream subagent approval/question forwarding fix, but is not required.
-- Full access is an SDK auto-approval mode backed by native default, not native Auto. Ambiguous allow options (including repeated allow_always kinds) fall back to manual approval. The current SDK does not forward permission response message/updatedInput fields; free-text subagent answers are unsupported. Concurrent pending approvals with the same toolCallId in one native session may collide. Steering is available only in SDK-deferred turns, not necessarily while a native background prompt remains open.
+- Full access is an SDK auto-approval mode backed by native default, not native Auto. Ambiguous allow options (including repeated allow_always kinds) fall back to manual approval. Ordinary tool permission replies do not provide a general free-text answer channel; concurrent tool approvals sharing a toolCallId may collide. Steering is available only in SDK-deferred turns, not necessarily while a native background prompt remains open.
+- On Paseo `>=0.18.2`, the host ACP SDK maps supported `elicitation/create` forms to native question cards (single-select, multi-select and free text), including in Full access mode, which never auto-answers them. The plugin protects pending session-scoped forms from SSE stall recovery, tracks concurrent requests independently by wire ID, and restarts the silence window only after all pending input is answered. Unsupported schemas and URL-mode forms remain the SDK's responsibility. Older supported hosts do not gain question cards from this patch; the `0.17.3` development pin does not override the host's runtime SDK. The maintainer verified desktop question selection, cancellation and a six-minute pending-question wait with recovery enabled after reloading the latest plugin through the real `agy` CLI. Mobile question-card verification remains pending; see `VALIDATION.md` for the manual-test scope.
 - On restored-approval Stop timeout, the SDK releases permission promises and emits runtime failure. Actual host/UI dismissal has not been validated.
 - Commands remain executable; unknown command/skill names are left unclassified when ACP provides no provenance.
 - Does not create a custom OAuth flow, proxy, or credential store; sign in using the official `agy` CLI on the host.
@@ -158,6 +159,16 @@ pnpm install
 pnpm typecheck
 pnpm test
 ```
+
+The baseline suite uses SDK `0.17.3`. Run the separate question-card suite against pinned SDK `0.18.2` with a local mock ACP CLI (no account or model calls):
+
+```bash
+pnpm --dir tests/sdk-current install --frozen-lockfile --ignore-scripts
+pnpm test:questions
+pnpm test:current
+```
+
+The isolated dependency tree avoids incompatible SDK peer versions. Its test-only module hook injects the newer public SDK into the actual plugin provider, as the host does; baseline dependencies are unchanged. `test:questions` runs question-card and Stop pressure scenarios; `test:current` runs the full regression suite plus question integrations against `0.18.2`. Newer SDKs strip unknown input fields, so the pressure suite uses a genuinely invalid known field there while retaining the baseline's rejection/rollback case. See `VALIDATION.md` for results and the Stop delivery fix found during review.
 
 To run the live integration test against your local signed-in `agy` CLI:
 
