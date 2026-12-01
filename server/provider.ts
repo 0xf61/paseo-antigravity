@@ -17,6 +17,7 @@ import { vendor, options } from "./vendor";
 import { defaults, turnMetadata, type Limits } from "./watch";
 import { normalizeSessionCwds } from "./session-cwd";
 import { checkCliVersion, cliVersion } from "./cli-version";
+import { getCatalogCacheKey } from "./catalog-cache-key";
 import { Recovery, type RecoveryConfig, type RecoveryOptions } from "./recovery";
 import { STALL_RECOVERY_DEFAULTS } from "../shared/settings";
 import {
@@ -48,6 +49,7 @@ export function provider(
     icon: "icon.svg",
     description: "Reuses official CLI sign-in and configuration; optional SSE stall auto-recovery (off by default, configurable in plugin settings).",
     command: ["agy", "acp", "--disable-telemetry"],
+    getCatalogCacheKey,
     docsUrl: "https://paseo.sh/docs/supported-providers/antigravity",
     installation: {
       installUrl: "https://antigravity.google/docs/getting-started?tab=cli",

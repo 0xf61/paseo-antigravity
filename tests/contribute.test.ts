@@ -84,6 +84,7 @@ test("contribute registers both host settings, the usage source, and the ACP pro
   assert.deepEqual(registration.command, ["agy", "acp", "--disable-telemetry"]);
   assert.equal(typeof registration.connect, "function");
   assert.equal(typeof registration.status, "function");
+  assert.equal(typeof registration.getCatalogCacheKey, "function");
 
   assert.equal(usageSources.length, 1);
   const usageSource = usageSources[0]!;

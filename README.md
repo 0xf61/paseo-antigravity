@@ -64,6 +64,12 @@ Paseo's built-in Antigravity provider can run into reliability issues during rea
   - Restores real CLI version + ACP handshake diagnostics in provider status checks and on-demand plan-quota reporting in **Host → Usage → Plan usage** via the official `agy -p /usage --output-format json` command (on by default, with a live toggle in **Settings → Plugins → Better Paseo Antigravity**).
   - Status probes share a ~95-second cold-start budget across version checking and handshake, and preserve recognized sign-in diagnostics without exposing authorization URLs.
 
+## Shared catalog discovery
+
+Ordinary official `agy acp` launches now share Paseo's model/mode/thinking catalog across the global target and workspaces with the same executable, arguments and environment. This reduces repeated discovery sessions and cold starts during background refresh. Custom launch arguments, wrappers and known relative configuration paths conservatively keep per-workspace discovery; actual session working directories are unchanged.
+
+This does not disable periodic refresh or delete historical empty conversations. External login/settings changes and same-path CLI updates still require Refresh or the next background refresh. See [supported launch shapes, fallback rules and tests](./docs/catalog-discovery.md).
+
 ## Diagnosing a quiet session
 
 Field investigations using `acp-server-*.log`, `daemon.log` and Mihomo's live connection table identified an upstream defect: the TCP connection remains `ESTABLISHED`, but Google's `daily-cloudcode-pa.googleapis.com` `streamGenerateContent?alt=sse` can emit some reasoning and then stop sending SSE data without `END_STREAM`. The closed-source `agy` client lacks an SSE inter-chunk idle-read timeout, leaving `session/prompt` pending and Paseo showing `running`. This is the combination of Google server-side SSE silence and the missing `agy` timeout, not a bug originating in this plugin. The plugin adds an outer recovery safety net, not a repair of Google's service or a private endpoint integration.

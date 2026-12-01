@@ -1,5 +1,13 @@
 # Better Paseo Antigravity validation
 
+## Issue #4: shared catalog discovery
+
+- Added the public `getCatalogCacheKey` callback to the outer provider registration. Standard absolute `agy` launches with supported bare ACP switches share a versioned SHA-256 identity across global/workspace targets; every environment entry participates in the digest. Custom argv/wrappers and known relative configuration paths retain per-target discovery. No launch cwd, permission, session, transport, dependency or refresh-policy changes.
+- Typecheck and `git diff --check` pass. Baseline SDK `0.17.3`: 507/507 tests pass; pinned SDK `0.18.2`: 532/532 pass, with zero skips/cancellations. The previous baseline was 479/504 respectively; 28 tests were added plus a contribution-wiring assertion.
+- Key tests cover equivalent scope/cwd/force variants, stable environment ordering without mutation, all launch dimensions, opaque output and conservative argument/environment fallback.
+- Real public-SDK integration with a disposable local mock CLI and a small host-policy fixture verifies concurrent global + three workspace requests create one probe session, two subsequent refresh rounds each add one, model-specific thinking choices are preserved, and a custom relative-settings launch retains separate process/wire cwd for every target. Both SDKs pass; 0.17.3 has one additional connection-level initialization handshake, whereas steady-state refresh adds one status and one catalog process on both SDKs. No real account/model calls were made.
+- Scope: this is source/mock verification, not a live daemon deployment or a full `ProviderSnapshotManager` integration test. The loaded plugin was not reloaded during implementation. Background refresh and its remaining one probe session per round are not disabled; historical conversations are not removed. See [design and boundaries](./docs/catalog-discovery.md).
+
 ## 0.7.0 release: plan-quota usage source with live toggle
 
 - Restored `server.registerUsageSource(...)` (`better-paseo-antigravity`) following Google's December 1, 2026 update to the Antigravity Additional Terms of Service explicitly permitting running the unmodified official Antigravity harness through supported interfaces including CLI headless mode (`agy -p`).
