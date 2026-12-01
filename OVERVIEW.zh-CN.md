@@ -56,7 +56,7 @@ Paseo 内置 Antigravity ACP Provider 的稳定性与健壮性增强版。插件
 - 系统：macOS 或 Linux（依赖 POSIX 进程组信号清理，暂不支持 Windows）。
 - Paseo：`>=0.17.3`。
 - Antigravity CLI：守护进程所在主机已安装并登录官方 `agy` 1.5.15 及以上版本（建议使用 1.5.16，以获得官方对子代理审批与提问转发的修复）。
-- 插件设置（可选）：按守护进程主机保存于 Settings → Plugins → Better Paseo Antigravity（`stall-recovery`）。SSE 静默自动恢复默认关闭（`enabled: false`）；开启后可配置静默检测时间（`10–3600` 秒，默认 `300` 秒）和最大续接重试次数（`0–10` 次，默认 `3` 次，`0` 表示仅自动中断不续接），修改实时生效无需重载插件。
+- 插件设置（可选）：按守护进程主机保存于 Settings → Plugins → Better Paseo Antigravity，包含两份独立配置：`usage-quota`（默认开启，在「主机 → 使用情况 → 套餐用量」中按需通过官方 `agy -p /usage --output-format json` 展示配额，可实时关闭）与 `stall-recovery`（SSE 静默自动恢复，默认关闭，开启后可配置静默检测时间 `10–3600` 秒默认 `300` 秒、最大续接重试次数 `0–10` 次默认 `3` 次，`0` 表示仅自动中断不续接）。修改实时生效无需重载插件。
 
 Provider 状态检查会在共享的约 95 秒冷启动预算内校验 `agy` CLI 版本并完成 ACP 握手，遇到已知登录失败时会返回诊断信息且不输出授权 URL。账号资格与模型权限仍在实际打开会话时校验。
 
@@ -64,7 +64,7 @@ Provider 状态检查会在共享的约 95 秒冷启动预算内校验 `agy` CLI
 
 恢复态审批停止超时后的真实 UI 卡片收尾尚未验证。
 
-因 Google Antigravity 的 ToS 限制要求外部客户端仅通过官方 ACP 协议接入，套餐额度查询已下线。插件仅保留 ACP Provider，不包装或后台轮询 `agy -p /usage`；待官方 ACP 开放受支持的额度能力后再考虑恢复。
+Google 于 2026 年 12 月 1 日更新 Antigravity 服务条款，明确允许通过受支持接口运行未修改的官方 harness 及 CLI headless mode（`agy -p`），且合规处理仅限 Antigravity 访问而不波及 Google 主账号。自 `v0.7.0` 起，插件恢复「主机 → 使用情况 → 套餐用量」中的配额展示（首次正常安装默认开启，按需执行 `agy -p /usage --output-format json`，复用 Paseo 5 分钟缓存，18 秒超时配合 POSIX 进程组 `SIGTERM` → `SIGKILL` 强杀兜底，不产生会话记录），并可在插件设置页的 `usage-quota` 开关中随时切换。关闭开关会立即取消在途查询、丢弃迟到结果、停止新调用并从后续发现结果中移除（Paseo 已缓存的旧报告可能在手动刷新或 5 分钟缓存过期前短暂保留；重新开启会递增输入代次，下次发现直接绕过关闭期缓存）。若 `usage-quota` 配置文件损坏或无法读取，插件会 fail-closed 禁止查询，绝不擅自运行 `agy -p /usage`。遇到自定义 `--app-data-dir`／`--gemini-dir`／`--cli_dir_name` 时返回安全错误，绝不静默查询默认账号。
 
 ## 隐私与边界
 

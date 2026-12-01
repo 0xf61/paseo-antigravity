@@ -1,5 +1,20 @@
 # Better Paseo Antigravity validation
 
+## 0.7.0 release: plan-quota usage source with live toggle
+
+- Restored `server.registerUsageSource(...)` (`better-paseo-antigravity`) following Google's December 1, 2026 update to the Antigravity Additional Terms of Service explicitly permitting running the unmodified official Antigravity harness through supported interfaces including CLI headless mode (`agy -p`).
+- Added an independent host-scoped `usage-quota` settings document (`enabled` defaults to `true`), keeping `stall-recovery` unchanged. Both sections render on the plugin settings screen with isolated loading, error, invalid, and revision-conflict states.
+- Hardened `server/usage.ts` and `server/settings-store.ts` based on multi-round independent code review (`程序员`, `pi/openai-codex/gpt-6-astra`, high, agent `29862e11-2343-4b64-89a6-966e569b7846`, final verdict `APPROVE`):
+  - Fail-closed settings store (`ready | invalid | error`): never runs `agy -p /usage` when saved settings are corrupted or unreadable; retries automatically on subsequent `ready()` calls once transient read errors clear while preventing stale reads from overwriting newer `subscribe()` pushes via `subscribeEpoch`.
+  - Zero-gap synchronous pre-spawn state check and generation capture after `ensureSettingsLoaded()`, preventing microtask close races between await resumption and CLI spawn.
+  - Live cancellation of in-flight queries on disable or plugin disposal via POSIX process-group cleanup (`SIGTERM` → 500ms grace → `SIGKILL` via `stopProcessGroup`), plus generation gating to discard late results across `enable -> disable -> re-enable` races.
+  - Input generation bump on enable/disable transitions so re-enabling bypasses Paseo's input-keyed 5-minute report cache for any disabled-state `unavailable` entry; documentation and UI copy accurately note that previously cached host reports may persist until refreshed or the 5-minute cache expires.
+  - Bounded 18-second timeout backed by POSIX process-group force-kill (verified against `SIGTERM`-ignoring parent and grandchild processes) and LRU-capped (`64`) launch locator cache.
+- Verification:
+  - `pnpm typecheck`, `git diff --check`, and client React Native UI audit pass with zero DOM/HTML leaks.
+  - `pnpm test` (SDK `0.17.3` baseline): 479/479 pass; `pnpm test:current` (SDK `0.18.2`): 504/504 pass (zero skips/cancellations).
+  - Local live verification after `paseo plugin reload better-paseo-antigravity` against `agy 1.5.20`: `agy -p /usage --output-format json` completed in ~8.6s with `conversation_id: ""`, `num_turns: 0`, `total_tokens: 0`, and zero new saved conversations; `paseo usage` and Paseo desktop UI displayed `Better Paseo Antigravity` with `Gemini · Weekly`, `Gemini · 5h`, `Claude and GPT · Weekly`, and `Claude and GPT · 5h` windows alongside Codex; plugin settings screen verified on desktop by maintainer. Mobile UI verification remains pending.
+
 ## 0.6.1 release: native ACP question-card compatibility
 
 - Session-scoped `elicitation/create` requests join Watch's existing pending-input map, cancellation target snapshots and response cleanup. SDK-owned parsing, validation, UI, Full access behavior and answer mapping are unchanged. Question payloads cannot create background-task guards and are not retained/logged by Watch. Review also required a bounded Stop delivery fix in `server/watch.ts`, `server/activity.ts`, `server/provider.ts` and `server/transport.ts` (details below).

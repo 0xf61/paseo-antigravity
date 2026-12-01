@@ -56,7 +56,7 @@ A completed launcher is not a completed background job. Ordinary non-daemon back
 - **OS**: macOS or Linux (Windows is unsupported due to POSIX process-group signaling).
 - **Paseo**: `>=0.17.3`.
 - **Antigravity CLI**: Official `agy` `>=1.5.15` installed and signed in on the daemon host (`1.5.16` recommended for its upstream subagent approval/question forwarding fix).
-- **Plugin settings (optional)**: Stored per daemon host under Settings → Plugins → Better Paseo Antigravity (`stall-recovery`). SSE stall auto-recovery defaults to off (`enabled: false`); when turned on, you can configure silence detection timeout (`10–3600s`, default `300s`) and maximum continuation retries (`0–10`, default `3`, where `0` cancels without continuing). Changes apply live without reloading the plugin.
+- **Plugin settings (optional)**: Stored per daemon host under Settings → Plugins → Better Paseo Antigravity across two independent settings documents: `usage-quota` (plan-quota usage in Host → Usage → Plan usage via official `agy -p /usage --output-format json`, enabled by default and toggleable live) and `stall-recovery` (SSE stall auto-recovery, disabled by default; configurable silence timeout `10–3600s` default `300s` and max retries `0–10` default `3`). Changes apply live without reloading the plugin.
 
 Provider status checks verify the `agy` CLI version and perform an ACP handshake within a shared ~95-second cold-start budget. Recognized sign-in failures are reported without printing authorization URLs. Account eligibility and model access are still verified when opening a session.
 
@@ -64,7 +64,7 @@ Full access is an SDK auto-approval mode backed by native default, not native Au
 
 Host/UI dismissal after a restored-approval Stop timeout remains unverified.
 
-Plan-quota queries have been removed to comply with Google Antigravity's ToS restrictions: external clients must use the official ACP protocol. The plugin retains only the ACP provider and does not wrap or poll `agy -p /usage`. Quota reporting will only be reconsidered if official ACP exposes a supported quota capability.
+Plan-quota reporting is restored in `v0.7.0` following Google's December 1, 2026 Antigravity Terms of Service update explicitly permitting unmodified official CLI headless mode (`agy -p /usage --output-format json`). It appears in Host → Usage → Plan usage by default on a clean install (cached for 5 minutes by Paseo, bounded 18-second timeout with POSIX process-group `SIGTERM` → `SIGKILL` cleanup, zero saved conversations created) and can be toggled in plugin settings (`usage-quota`). Disabling cancels in-flight queries, stops new CLI calls, and omits the source from subsequent discovery (previously cached Paseo reports may persist until refreshed or the 5-minute TTL expires; re-enabling advances the input generation to bypass disabled-state cache entries). Corrupt or unreadable `usage-quota` settings fail closed and never execute `agy -p /usage`. Custom ACP `--app-data-dir` / `--gemini-dir` / `--cli_dir_name` configurations fail safely rather than querying the default account.
 
 ## Privacy and boundaries
 

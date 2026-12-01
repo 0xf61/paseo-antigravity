@@ -1,6 +1,6 @@
 # Better Paseo Antigravity
 
-A stability-first [Paseo](https://paseo.sh) plugin providing a hardened ACP provider (`better-paseo-antigravity`) for Google's official Antigravity CLI (`agy acp`).
+A stability-first [Paseo](https://paseo.sh) plugin providing a hardened ACP provider and plan-quota usage source (`better-paseo-antigravity`) for Google's official Antigravity CLI (`agy acp` / `agy -p /usage`).
 
 ## Built for Long-Session Reliability
 
@@ -12,7 +12,11 @@ Paseo's built-in Antigravity provider can run into reliability issues during rea
 
 ![Better Paseo Antigravity plugin settings screen](./assets/settings-screen.png)
 
-*Optional SSE stall auto-recovery settings under Settings → Plugins → Better Paseo Antigravity (off by default; configurable timeout and retry limit when enabled).*
+*Plugin settings under Settings → Plugins → Better Paseo Antigravity: Plan quota usage toggle (on by default) and optional SSE stall auto-recovery (off by default, with configurable timeout and retry limit).*
+
+![Antigravity plan quota usage in Paseo](./assets/plan-quota-usage.png)
+
+*Antigravity plan-quota windows (Gemini and Claude/GPT weekly & 5h limits) under Host → Usage → Plan usage.*
 
 ![Guarded SSE stall auto-recovery in Paseo](./assets/sse-stall-recovery.png)
 
@@ -54,10 +58,10 @@ Paseo's built-in Antigravity provider can run into reliability issues during rea
 - **EOF, EPIPE, and backpressure safety**
   - Flushes `StringDecoder` and parses trailing newline-free frames on EOF.
   - Avoids discarding queued replies on `EPIPE` and respects consumer backpressure without manufacturing premature EOF.
-- **Official ACP compatibility and provider diagnostics**
+- **Official ACP compatibility, provider diagnostics, and plan-quota reporting**
   - Reuses your existing `agy` login, config, and environment (`GEMINI_HOME`, `SSH_*`, and `BROWSER` are never overwritten).
   - Keeps per-model thinking options, slash commands, skills, native/MCP tool-call mappings, and opt-in `Full access` mode.
-  - Restores real CLI version + ACP handshake diagnostics in provider status checks.
+  - Restores real CLI version + ACP handshake diagnostics in provider status checks and on-demand plan-quota reporting in **Host → Usage → Plan usage** via the official `agy -p /usage --output-format json` command (on by default, with a live toggle in **Settings → Plugins → Better Paseo Antigravity**).
   - Status probes share a ~95-second cold-start budget across version checking and handshake, and preserve recognized sign-in diagnostics without exposing authorization URLs.
 
 ## Diagnosing a quiet session
@@ -122,22 +126,22 @@ paseo plugin update better-paseo-antigravity
 1. Create a new agent in Paseo and select **Better Paseo Antigravity** as the provider.
 2. Choose your model, thinking level, and permission mode (`Full access` is available as an opt-in mode and is not enabled by default).
 3. Existing sessions created with Paseo's built-in Antigravity provider are not automatically migrated.
-4. *(Optional)* Configure **SSE stall auto-recovery** in **Settings → Plugins → Better Paseo Antigravity**:
+4. *(Optional)* Configure plugin settings in **Settings → Plugins → Better Paseo Antigravity**:
+   - **Plan quota usage** (default: **On**): Shows Antigravity plan-quota windows (e.g., Gemini and Claude/GPT weekly and 5h limits) under **Host → Usage → Plan usage** using the local official `agy -p /usage --output-format json` command. Toggling off immediately cancels in-flight `agy -p /usage` runs, stops new calls, and omits the source from subsequent discovery without reloading the plugin (previously cached reports in Paseo may remain visible until refreshed or the 5-minute cache expires). Re-enabling advances the input generation so the next discovery fetches fresh quota instead of reusing a disabled-state cache entry.
    - **Enable SSE stall auto-recovery** (default: **Off**): Disabled by default so long silent thinking turns in High / Extra High mode are never prematurely canceled. Toggling saves immediately.
    - **Silence detection timeout (seconds)** (default: **300**, range **10–3600**): Shown when enabled. Counts only eligible silence with no foreground tools, approvals, replay, or observed unfinished background jobs. Increase further (e.g. `450–600`) for longer Extra High thinking turns.
    - **Maximum continuation retries** (default: **3**, range **0–10**): Shown when enabled. Permits up to this many deduplicated continuations per user round with exponential backoff (`2s -> 4s -> 8s`) when substantive progress occurs; zero-progress retries circuit-break immediately. Set to `0` to auto-cancel without continuing.
    - **Apply parameters**: Changes are stored per daemon host and apply immediately to active and new sessions without reloading the plugin, with explicit **Save changes**, **Reset defaults (300s / 3)**, and cross-client conflict reload.
 
-## Important: Quota queries removed in v0.4.0
+## Plan-Quota Usage & Terms of Service (`v0.7.0`)
 
-> **Breaking change (account safety & ToS compliance):** Starting in `v0.4.0`, this plugin no longer provides a plan-quota usage source and no longer executes `agy -p /usage`.
+In `v0.4.0`, plan-quota queries were removed because Google Antigravity's earlier Terms of Service wording was ambiguous about headless CLI invocation. On December 1, 2026, Google updated the [Google Antigravity Additional Terms of Service](https://antigravity.google/terms) to explicitly permit running the unmodified official Antigravity harness through its supported interfaces—including wrapping it with a third-party UI via ACP and running the Antigravity CLI in headless mode—and confirmed that any Antigravity terms enforcement affects only Antigravity access with an appeal path rather than the broader Google account.
 
-Google's Antigravity team has clarified that external clients are only supported through the official ACP protocol, and that wrapping or polling `agy -p` inside third-party tools or background loops violates the Antigravity Terms of Service and can result in account flags or suspension. To protect user accounts, plan-quota queries have been completely removed with no interactive, PTY, or private-API fallback.
+Starting in `v0.7.0`, plan-quota reporting is restored under **Host → Usage → Plan usage**:
 
-- **If you are on `v0.3.x`**, please update to `v0.4.0` (`paseo plugin update better-paseo-antigravity`) to stop background `agy -p /usage` calls.
-- **What still works**: Only the hardened ACP provider (`agy acp`), CLI version checks, and ACP handshake diagnostics remain.
-- **How to check quota manually**: Run the official `agy` CLI interactively in your own terminal and use `/usage`, or check inside the official Antigravity client.
-- **Future support**: Quota reporting will only be reconsidered if the official ACP protocol exposes a supported quota capability. Native ACP `usage_update` notifications remain part of the session protocol, not a separate account-quota query.
+- **How it works**: Runs the unmodified local official `agy -p /usage --output-format json` command on demand when Paseo queries usage (with Paseo's built-in 5-minute cache, a bounded 18-second timeout backed by POSIX process-group `SIGTERM` → `SIGKILL` cleanup, zero token consumption, and no saved conversation records created).
+- **Live toggle & fail-closed safety**: Enabled by default on a clean install via host-scoped `usage-quota` settings under **Settings → Plugins → Better Paseo Antigravity**. Turning it off immediately cancels in-flight runs, discards late results, stops new calls, and removes the source from subsequent discovery without reloading (previously cached host reports may persist until refreshed or the 5-minute TTL expires; re-enabling changes the input generation to bypass stale disabled-state cache entries). If the saved `usage-quota` settings file is corrupted or unreadable, the source fails closed and never runs `agy -p /usage` until settings are reloaded or reset.
+- **Privacy & boundaries**: Does not extract OAuth tokens, read private SQLite databases, or call private endpoints. Raw CLI stdout/stderr and credentials are never echoed in error diagnostics; custom ACP data-directory flags (`--app-data-dir`, `--gemini-dir`, `--cli_dir_name`) fail safely instead of querying the default account.
 
 ## Known Boundaries
 
