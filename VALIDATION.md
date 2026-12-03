@@ -1,5 +1,14 @@
 # Better Paseo Antigravity validation
 
+## 0.8.0 release: Windows support via Job Object process cleanup (PR #5)
+
+- Added Windows support by launching `agy acp` inside a `KILL_ON_JOB_CLOSE` Job Object helper (`server/windows-job.ts`) compiled asynchronously once per source hash with PowerShell `Add-Type` (single-flight, 60s timeout, safe diagnostics). macOS and Linux paths remain unchanged behind `process.platform === "win32"`.
+- Pipe ownership and shutdown semantics match POSIX: CLI stdio travels on fds 3–5 with the helper dropping its own copies immediately after `CreateProcessW` (verified with a native C fixture `tests/windows-cli-fixture.c`), and an fd 6 sentinel pipe ensures `stopProcessGroup` waits until the CLI process tree has actually exited rather than resolving while the kernel is still tearing down the Job Object.
+- Added `.github/workflows/windows.yml` running full `pnpm typecheck`, `pnpm test` and `pnpm test:current` on `windows-latest`, with POSIX-only tests marked individually via `posixOnly(reason)` in `tests/platform.ts`.
+- Verification on `main`:
+  - macOS local run: `pnpm typecheck` and `git diff --check` pass; baseline SDK `0.17.3`: 516 passed / 10 Windows-only skipped / 0 failed; pinned SDK `0.18.2`: 541 passed / 10 Windows-only skipped / 0 failed.
+  - Windows CI on `main` (`e6501e7`, GitHub Actions run `47027840129`): passed on `windows-latest` across both SDK suites.
+
 ## 0.7.2 release: inline skill completion (Issue #10)
 
 - Restored the official Antigravity adapter's fallback classification: preserve explicit `kind`; otherwise classify known built-in names as `command` and other names as `skill`. This prevents the host's default-to-command behavior from removing all unclassified skills from inline `/` completion. No dependency, minimum-host-version, transport or permission changes.
