@@ -1,5 +1,14 @@
 # Better Paseo Antigravity validation
 
+## 0.7.2 release: inline skill completion (Issue #10)
+
+- Restored the official Antigravity adapter's fallback classification: preserve explicit `kind`; otherwise classify known built-in names as `command` and other names as `skill`. This prevents the host's default-to-command behavior from removing all unclassified skills from inline `/` completion. No dependency, minimum-host-version, transport or permission changes.
+- Failing-first regression: the non-built-in skill test failed against the old implementation (`undefined` instead of `skill`) and passes after the fix. Tests cover all known built-in names, non-built-in fallbacks, explicit kinds overriding name-based defaults, preservation of descriptions/argument hints, and input non-mutation. The targeted modern ACP suite passes 16/16.
+- `pnpm typecheck` and `git diff --check` pass. Baseline SDK `0.17.3`: 509/509 tests pass; pinned SDK `0.18.2`: 534/534 pass, with zero failures, skips or cancellations.
+- Reloaded the local directory plugin on Paseo `0.18.2`; status returned `running` with no load error. A separate real `agy` session through the updated provider and SDK `0.18.2` returned 29 entries: 19 classified as skills and 10 as commands. No prompt was sent by this probe, and its connection was closed afterward.
+- The maintainer then confirmed the composer behavior was fixed in manual testing. This is maintainer-reported UI acceptance, separate from the agent's CLI classification check; no independent code review or mobile-specific acceptance is claimed.
+- Updated README and both overview translations to describe the fallback accurately.
+
 ## 0.7.1 release: shared catalog discovery (Issue #4)
 
 - Added the public `getCatalogCacheKey` callback to the outer provider registration. Standard absolute `agy` launches with supported bare ACP switches share a versioned SHA-256 identity across global/workspace targets; every environment entry participates in the digest. Custom argv/wrappers and known relative configuration paths retain per-target discovery. No launch cwd, permission, session, transport, dependency or refresh-policy changes.
