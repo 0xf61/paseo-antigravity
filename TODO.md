@@ -12,7 +12,7 @@ None. Evaluate concrete ACP integration defects and user-visible reliability imp
 
 ## Plan-quota queries
 
-Following Google Antigravity's December 1, 2026 Terms of Service update permitting unmodified official headless CLI usage, plan-quota reporting was restored in `v0.7.0` via `agy -p /usage --output-format json` (with a live plugin toggle, `refresh: "manual"` on Paseo `>=0.19.1` to avoid background polling, and API key `no_quota` degradation). Do not add background polling, interactive scraping, or private-API fallbacks; switch to ACP-native quota reporting only if official ACP adds a supported quota capability.
+Following Google Antigravity's December 1, 2026 Terms of Service update permitting unmodified official headless CLI usage, plan-quota reporting was restored in `v0.7.0` via `agy -p /usage --output-format json` (with a live plugin toggle, Paseo's 5-minute cache, and API key `no_quota` degradation). Do not add custom background polling loops, interactive scraping, or private-API fallbacks; switch to ACP-native quota reporting only if official ACP adds a supported quota capability.
 
 ## Explicitly out of scope
 

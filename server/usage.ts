@@ -75,10 +75,6 @@ type UsageFailureClassification =
   | { kind: "error"; message: string }
   | { kind: "unavailable"; report: UsageReport };
 
-export type ManualUsageSourceRegistration = UsageSourceRegistration & {
-  readonly refresh: "manual";
-};
-
 function classifyUsageFailure(value: unknown): UsageFailureClassification | undefined {
   const parsed = failureResponse.safeParse(value);
   if (!parsed.success) return undefined;
@@ -480,7 +476,7 @@ export class Usage {
     });
   }
 
-  registration(): ManualUsageSourceRegistration {
+  registration(): UsageSourceRegistration {
     return {
       id: "better-paseo-antigravity",
       label: "Better Paseo Antigravity",
@@ -488,10 +484,6 @@ export class Usage {
       input,
       provider: "better-paseo-antigravity",
       providers: ["better-paseo-antigravity"],
-      // Each `agy -p /usage` refreshes quota on Google's backend and Google publishes no safe
-      // polling interval; Paseo >=0.19.1 honors `refresh: "manual"` to run only on explicit user
-      // refresh, while older Paseo hosts (>=0.17.3) ignore the unknown property safely.
-      refresh: "manual",
       discover: async (scope) => {
         await this.ensureSettingsLoaded();
         // Synchronous snapshot read after the final await: zero microtask gap before return.

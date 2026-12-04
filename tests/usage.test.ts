@@ -146,7 +146,7 @@ test("usage source discovers account and parses official multi-group usage forma
   assert.equal(s.provider, p.id);
   assert.deepEqual(s.providers, [p.id]);
   assert.equal(s.label, p.label);
-  assert.equal(s.refresh, "manual");
+  assert.equal("refresh" in s, false);
 
   const launch = { command: process.execPath, args: [fixture, "acp"], env: {} };
   const accounts = await s.discover({ kind: "global", launch });
