@@ -57,8 +57,11 @@ public static class PaseoJob {
 export const JOB_SETUP_FAILED = 0x2330;
 export const JOB_START_FAILED = 0x2331;
 const COMPILE_TIMEOUT_MS = 60_000;
+export class WindowsHelperError extends Error {
+  override readonly name = "WindowsHelperError";
+}
 const failure = (reason: string) =>
-  new Error(`Failed to prepare Windows process cleanup (Job Object helper ${reason}).`);
+  new WindowsHelperError(`Failed to prepare Windows process cleanup (Job Object helper ${reason}).`);
 
 function compileWithPowerShell(out: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -97,7 +100,11 @@ export async function compileHelper(
     }
     return target;
   } finally {
-    rmSync(partial, { force: true });
+    try {
+      rmSync(partial, { force: true });
+    } catch {
+      /* best-effort cleanup of locked partial output */
+    }
   }
 }
 
