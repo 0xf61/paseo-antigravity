@@ -7,7 +7,7 @@ export const messages = defineTranslations({
       usageSectionTitle: "Plan quota usage",
       usageEnableLabel: "Show plan quota in Usage",
       usageEnableHint:
-        "On by default. Queries quota on demand via the local official agy -p /usage CLI (permitted under Google Antigravity's updated Terms of Service, cached for 5 minutes by Paseo, and leaves no saved conversations). Turning off cancels in-flight queries, stops new calls, and omits the source from future discovery.",
+        "On by default. Queries quota via the local official agy -p /usage CLI (permitted under Google Antigravity's updated Terms of Service, manual refresh only on Paseo >=0.19.1 without background polling, 5-minute cache on older Paseo versions, and leaves no saved conversations). Turning off cancels in-flight queries, stops new calls, and omits the source from future discovery.",
       usageEnabledToast: "Plan quota usage enabled.",
       usageDisabledToast: "Plan quota usage disabled.",
       usageFooterNote:
@@ -54,7 +54,7 @@ export const messages = defineTranslations({
       usageSectionTitle: "套餐用量",
       usageEnableLabel: "在“使用情况”中显示套餐用量",
       usageEnableHint:
-        "默认开启。按需调用本机官方 agy -p /usage 查询配额（符合 Google Antigravity 最新服务条款，Paseo 自带 5 分钟缓存，不会产生会话记录）。关闭后立即取消在途查询、停止新调用，并从后续发现结果中移除。",
+        "默认开启。通过本机官方 agy -p /usage 查询配额（符合 Google Antigravity 最新服务条款；在 Paseo >=0.19.1 上仅手动刷新、不后台轮询，旧版 Paseo 沿用 5 分钟缓存，且不产生会话记录）。关闭后立即取消在途查询、停止新调用，并从后续发现结果中移除。",
       usageEnabledToast: "已开启套餐用量查询。",
       usageDisabledToast: "已关闭套餐用量查询。",
       usageFooterNote:
