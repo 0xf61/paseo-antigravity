@@ -8,7 +8,8 @@
     "test": "node --import tsx --import ./tests/windows-helper.setup.ts --test tests/*.test.ts",
     "test:questions": "node --import tsx --import ./tests/sdk-current/register.ts --import ./tests/windows-helper.setup.ts --test tests/elicitation*.integration.ts tests/stop-pressure.test.ts",
     "test:current": "node --import tsx --import ./tests/sdk-current/register.ts --import ./tests/windows-helper.setup.ts --test tests/*.test.ts tests/elicitation*.integration.ts",
-    "test:live": "node --import tsx scripts/live.ts"
+    "test:live": "node --import tsx scripts/live.ts",
+    "test:live:mcp-proxy": "node --import tsx scripts/live-mcp-proxy.ts"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.17.3",
