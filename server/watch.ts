@@ -45,6 +45,7 @@ interface Turn {
 interface StopDelivery {
   owner?: Turn;
   written: boolean;
+  sessionId?: string;
 }
 interface PendingStop {
   delivery: StopDelivery;
@@ -224,7 +225,10 @@ export class Watch {
       // Ownerless Stops cover restored approvals / blocked writes after turn end.
       .filter(d => !d.owner || d.owner.nativeSessionId === sessionId));
     return () => {
-      for (const delivery of deliveries) delivery.written = true;
+      for (const delivery of deliveries) {
+        delivery.written = true;
+        delivery.sessionId = sessionId;
+      }
       for (const [token, stop] of this.stops)
         if (stop.acknowledged && deliveries.has(stop.delivery)) this.settleStop(token);
     };
@@ -510,6 +514,12 @@ export class Watch {
       else s.tools.set(u.toolCallId, tool);
     }
   }
+  private stopAwaitingWireCancel(token: number): boolean {
+    const delivery = this.stops.get(token)?.delivery;
+    if (!delivery?.written || !delivery.sessionId) return false;
+    const s = this.sessions.get(delivery.sessionId);
+    return Boolean(s && (s.cancelPrompts.size || s.cancelTools.size || s.cancelApprovals.size));
+  }
   check(now: number): WatchResult {
     for (const call of this.calls.values()) {
       if (
@@ -541,7 +551,7 @@ export class Watch {
     const failure = this.activity.check(now, this.limits.cancel, {
       ...this.counts(), backgroundTasks: backgroundTurnTasks + backgroundTransportTasks,
       backgroundTurnTasks, backgroundTransportTasks, recoveryBlockedBy: this.recoveryBlockReasons(),
-    });
+    }, (token) => this.stopAwaitingWireCancel(token));
     if (failure) return {failure};
     this.reconcileRecovery(now);
     const since = this.quietSince;
