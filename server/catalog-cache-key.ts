@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { basename, delimiter, isAbsolute } from "node:path";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
+import { modeMetadataFingerprint } from "./vendor";
 
 // Only the ordinary official CLI launch is known to have a cwd-independent
 // model/mode catalog. Unknown flags, custom agents and wrappers keep per-target
@@ -49,11 +50,11 @@ export function createCatalogCacheKey(
     // credentials, paths or arguments. No filesystem reads or CLI probes here.
     const env = Object.entries(launch.env).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
     const digest = createHash("sha256")
-      .update(JSON.stringify([`${providerId}:catalog/v1`, launch.command, launch.args, env]))
+      .update(JSON.stringify([`${providerId}:catalog/v1`, modeMetadataFingerprint, launch.command, launch.args, env]))
       .digest("hex");
     return `v1:${digest}`;
   };
 }
 
-// Preserve the original default identity and callback for existing consumers.
+// Keep the default provider namespace and callback; metadata changes invalidate its cache.
 export const getCatalogCacheKey = createCatalogCacheKey();
