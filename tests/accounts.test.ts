@@ -28,6 +28,8 @@ import {
   listAccounts,
   multiAccountSupported,
   pluginDataDir,
+  hasAccountToken,
+  primeAccountKeychains,
   readAccounts,
   removeAccount,
   resolveAccountEnv,
@@ -564,7 +566,8 @@ rl.createInterface({ input: process.stdin }).on('line', line => {
     });
     assert.equal(await promptHome("s-explicit"), customHome);
 
-    // 4. Legacy/default persistence (without accountId) resumes in real home even while "nvm" is active.
+    // 4. Legacy/default persistence (without accountId) follows the ACTIVE account
+    // ("nvm" here), not real home: account switching must reach restored sessions.
     from = events.length;
     await conn.send({
       type: "session.open",
@@ -575,7 +578,7 @@ rl.createInterface({ input: process.stdin }).on('line', line => {
       config: { cwd: root, env: {}, mcpServers: {}, settings: {}, persist: true },
     });
     await wait((e) => e.type === "session.ready" && e.sessionId === "s-legacy", from);
-    assert.equal(await promptHome("s-legacy"), realHome);
+    assert.equal(await promptHome("s-legacy"), nvmHome);
 
     // 5. Switch active back to "default" and resume the "nvm" session via its persisted handle:
     // it MUST still launch under nvmHome!
@@ -990,4 +993,24 @@ rl.createInterface({ input: process.stdin }).on('line', line => {
   } finally {
     await conn.close();
   }
+});
+
+test("hasAccountToken reports a missing keychain token per account on darwin", (t) => {
+  const { realHome } = withTempEnv(t);
+  const nvmHome = accountHome("nvm")!;
+  let nvmHasToken = false;
+  setKeychainRuntime({
+    platform: "darwin",
+    run(args, env) {
+      if (args[0] === "create-keychain") writeFileSync(args[3]!, "mock", "utf8");
+      if (args[0] === "find-generic-password" && env.HOME === nvmHome && !nvmHasToken)
+        throw new Error("not found");
+    },
+  });
+  addAccount("nvm");
+  assert.equal(hasAccountToken(DEFAULT_ACCOUNT_ID), true);
+  assert.equal(hasAccountToken("nvm"), false);
+  nvmHasToken = true;
+  assert.equal(hasAccountToken("nvm"), true);
+  assert.ok(existsSync(realHome));
 });

@@ -17,6 +17,7 @@ import { CUSTOM_PROVIDER_ID, DEFAULT_PROVIDER_ID } from "./provider";
 import {
   DEFAULT_ACCOUNT_ID,
   DEFAULT_ACCOUNT_NAME,
+  hasAccountToken,
   hasExplicitHome,
   listAccounts,
   readAccounts,
@@ -609,6 +610,10 @@ export class Usage {
             throw new Error("Antigravity account is no longer configured.");
           }
           syncShadowHome(accountId);
+          // An account without a stored token makes agy open an interactive OAuth
+          // browser flow during /usage; skip the spawn so no browser tab opens.
+          if (!hasAccountToken(accountId))
+            throw new Error("Antigravity account is not signed in on this host.");
         }
         const acpIndex = launch.args.indexOf("acp");
         if (acpIndex < 0)

@@ -366,6 +366,51 @@ function ensureAccountKeychain(home: string, accountId: string): void {
   }
 }
 
+/**
+ * Warms the macOS keychains at plugin load. After a reboot the first `security` read can
+ * exceed agy's 5s keyring timeout, surfacing as a transient "not logged into Antigravity"
+ * auth error on every agent. Warms the default account (real home) and each stored
+ * account's shadow keychain; failures are swallowed so a cold securityd never blocks load.
+ */
+/** False only when the account's macOS keychain holds no agy token; other platforms cannot check. */
+export function hasAccountToken(accountId: string): boolean {
+  if (keychainRuntime.platform !== "darwin") return true;
+  const home = accountId === DEFAULT_ACCOUNT_ID ? homedir() : shadowHomePath(accountId);
+  try {
+    keychainRuntime.run(
+      ["find-generic-password", "-s", "gemini", "-a", "antigravity"],
+      { ...process.env, HOME: home },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function primeAccountKeychains(): void {
+  if (keychainRuntime.platform !== "darwin") return;
+  const realHome = homedir();
+  try {
+    keychainRuntime.run(
+      ["find-generic-password", "-s", "gemini", "-a", "antigravity"],
+      { ...process.env, HOME: realHome },
+    );
+  } catch {
+    // Best-effort warm-up; the first launch retries auth anyway.
+  }
+  for (const account of readAccounts().accounts) {
+    try {
+      syncShadowHome(account.id);
+      keychainRuntime.run(
+        ["find-generic-password", "-s", "gemini", "-a", "antigravity"],
+        { ...process.env, HOME: shadowHomePath(account.id) },
+      );
+    } catch {
+      // Best-effort warm-up; the first launch retries auth anyway.
+    }
+  }
+}
+
 function writeFileAtomic(targetPath: string, data: Buffer | string): void {
   mkdirSync(dirname(targetPath), { recursive: true });
   const temp = `${targetPath}.${process.pid}.${randomUUID()}.tmp`;

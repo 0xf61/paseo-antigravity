@@ -657,8 +657,10 @@ export function provider(
           try {
             let context: Context;
             if (input.type === "session.open") {
+              // No persisted accountId means the session predates account pinning (or ran
+              // on the default account); follow the active account instead of pinning to default.
               const requestedAccountId = input.persistence
-                ? (readPersistenceAccountId(input.persistence) ?? DEFAULT_ACCOUNT_ID)
+                ? readPersistenceAccountId(input.persistence)
                 : undefined;
               const resolved = resolveAccountEnv({
                 launchEnv: launch.env,
@@ -666,6 +668,27 @@ export function provider(
                 accountId: requestedAccountId,
                 sync: true,
               });
+              // Legacy persistence (no accountId) describes a session created under the
+              // default account. When the active account differs, that native session id
+              // does not exist in the active account's store; drop it so the SDK starts a
+              // fresh conversation instead of failing session/load with "Session not found".
+              if (
+                requestedAccountId === undefined &&
+                resolved.accountId !== undefined &&
+                resolved.accountId !== DEFAULT_ACCOUNT_ID &&
+                input.persistence &&
+                typeof input.persistence.data === "object" &&
+                input.persistence.data !== null &&
+                !Array.isArray(input.persistence.data) &&
+                typeof (input.persistence.data as Record<string, unknown>).sessionId === "string"
+              ) {
+                const { sessionId: _droppedNativeId, ...rest } =
+                  input.persistence.data as Record<string, unknown>;
+                input.persistence = {
+                  ...input.persistence,
+                  data: rest as ProviderPersistence["data"],
+                };
+              }
               const nonDefault =
                 resolved.accountId && resolved.accountId !== DEFAULT_ACCOUNT_ID
                   ? resolved.accountId

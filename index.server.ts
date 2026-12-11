@@ -11,6 +11,7 @@ import {
   addAccount,
   listAccounts,
   multiAccountSupported,
+  primeAccountKeychains,
   readAccounts,
   removeAccount,
   setActive,
@@ -31,6 +32,14 @@ export default function contribute(server: PluginServerContext) {
   const usageSettingsStore = createUsageSettingsStore(usageSettings);
   const usage = new Usage({ settingsStore: usageSettingsStore });
   const mcpProxyStore = createMcpProxySettingsStore(server.registerSettings(mcpLazyProxySettings));
+
+  // Warm the macOS keychain before any agy launch; a cold securityd read after reboot
+  // otherwise exceeds agy's keyring timeout and fails the first auth attempt.
+  try {
+    primeAccountKeychains();
+  } catch {
+    // Warm-up must never block plugin registration.
+  }
 
   server.registerUsageSource(usage.registration());
   server.registerUsageSource(usage.registration(CUSTOM_PROVIDER_ID));
