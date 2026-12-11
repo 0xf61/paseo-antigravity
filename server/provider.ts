@@ -91,6 +91,8 @@ export function provider(
     label?: string;
     description?: string;
     requiresConfiguration?: boolean;
+    // Pins this provider to one stored account, independent of the active account.
+    pinnedAccountId?: string;
     limits?: Limits;
     recovery?: RecoveryOptions;
     settings?: StallRecoverySettingsHandle;
@@ -110,6 +112,7 @@ export function provider(
 ): ProviderRegistration {
   const id = testOptions.id ?? DEFAULT_PROVIDER_ID;
   const label = testOptions.label ?? "Better Paseo Antigravity";
+  const pinnedAccountId = testOptions.pinnedAccountId;
   const prepareHelper =
     testOptions.prepareHelper ??
     (process.platform === "win32" ? prepareWindowsHelper : undefined);
@@ -122,7 +125,8 @@ export function provider(
       ? {}
       : { requiresConfiguration: testOptions.requiresConfiguration }),
     command: ["agy", "acp", "--disable-telemetry"],
-    getCatalogCacheKey: id === DEFAULT_PROVIDER_ID ? getCatalogCacheKey : createCatalogCacheKey(id),
+    getCatalogCacheKey:
+      id === DEFAULT_PROVIDER_ID ? getCatalogCacheKey : createCatalogCacheKey(id, pinnedAccountId),
     docsUrl: "https://paseo.sh/docs/supported-providers/antigravity",
     installation: {
       installUrl: "https://antigravity.google/docs/getting-started?tab=cli",
@@ -163,7 +167,11 @@ export function provider(
       let phase = "account setup";
       let safeFailure: string | undefined;
       try {
-        const resolved = resolveAccountEnv({ launchEnv: launch.env, sync: true });
+        const resolved = resolveAccountEnv({
+          launchEnv: launch.env,
+          sync: true,
+          accountId: pinnedAccountId,
+        });
         const effectiveLaunch =
           resolved.env.HOME === launch.env.HOME ? launch : { ...launch, env: resolved.env };
         phase = "CLI version check";
@@ -383,7 +391,11 @@ export function provider(
         connector: async () => {
           const stored = scope.getStore();
           const context: Context & { request?: RequestState } = stored ?? (() => {
-            const resolved = resolveAccountEnv({ launchEnv: launch.env, sync: true });
+            const resolved = resolveAccountEnv({
+              launchEnv: launch.env,
+              sync: true,
+              accountId: pinnedAccountId,
+            });
             const env: Record<string, string> =
               resolved.accountId && resolved.accountId !== DEFAULT_ACCOUNT_ID && resolved.env.HOME
                 ? { HOME: resolved.env.HOME }
@@ -665,17 +677,18 @@ export function provider(
               const resolved = resolveAccountEnv({
                 launchEnv: launch.env,
                 sessionEnv: input.config.env,
-                accountId: requestedAccountId,
+                accountId: pinnedAccountId ?? requestedAccountId,
                 sync: true,
               });
-              // Legacy persistence (no accountId) describes a session created under the
-              // default account. When the active account differs, that native session id
-              // does not exist in the active account's store; drop it so the SDK starts a
-              // fresh conversation instead of failing session/load with "Session not found".
+              // A persisted native session id only exists in the store of the account that
+              // created it. When this provider resolves a different account (a legacy session
+              // under another active account, or an open through a provider pinned elsewhere),
+              // drop it so the SDK starts a fresh conversation instead of failing
+              // session/load with "Session not found".
               if (
-                requestedAccountId === undefined &&
                 resolved.accountId !== undefined &&
                 resolved.accountId !== DEFAULT_ACCOUNT_ID &&
+                resolved.accountId !== requestedAccountId &&
                 input.persistence &&
                 typeof input.persistence.data === "object" &&
                 input.persistence.data !== null &&
@@ -704,7 +717,11 @@ export function provider(
                 mcpServerNames: Object.keys(input.config.mcpServers),
               };
             } else if (input.type === "catalog" || input.type === "sessions") {
-              const resolved = resolveAccountEnv({ launchEnv: launch.env, sync: true });
+              const resolved = resolveAccountEnv({
+                launchEnv: launch.env,
+                sync: true,
+                accountId: pinnedAccountId,
+              });
               const nonDefault =
                 resolved.accountId && resolved.accountId !== DEFAULT_ACCOUNT_ID
                   ? resolved.accountId

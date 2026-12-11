@@ -402,6 +402,30 @@ test("catalog cache key separates active accounts while preserving explicit HOME
   assert.equal(customAfter, customBefore);
 });
 
+test("catalog cache key pins a stored account independently of the active account", posixOnly("shadow home"), async (t) => {
+  const { realHome } = withTempEnv(t);
+  setKeychainRuntime({ platform: "linux", run: () => {} });
+
+  const launch: ProviderLaunch = {
+    command: "/opt/bin/agy",
+    args: ["acp", "--disable-telemetry"],
+    env: { HOME: realHome, PATH: "/usr/bin:/bin" },
+  };
+
+  addAccount("nvm");
+  const pinnedKey = await createCatalogCacheKey("x", "nvm")({ scope: "global", launch });
+  assert.match(pinnedKey!, /^v1:[a-f0-9]{64}$/);
+
+  // The pin must not follow the active account.
+  setActive(DEFAULT_ACCOUNT_ID);
+  const pinnedKeyAfterSwitch = await createCatalogCacheKey("x", "nvm")({ scope: "global", launch });
+  assert.equal(pinnedKeyAfterSwitch, pinnedKey);
+
+  // A pinned account removed since plugin load falls back to per-target discovery.
+  removeAccount("nvm");
+  assert.equal(await createCatalogCacheKey("x", "nvm")({ scope: "global", launch }), undefined);
+});
+
 test("provider status, session open/resume persistence, sessions list, and explicit HOME overrides", posixOnly("shadow home"), async (t) => {
   const { root, realHome } = withTempEnv(t);
   setKeychainRuntime({ platform: "linux", run: () => {} });

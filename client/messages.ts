@@ -70,7 +70,7 @@ export const messages = defineTranslations({
       accountsScreenTitle: "Accounts",
       accountsSectionTitle: "Antigravity accounts",
       accountsIntro:
-        "New sessions and plan-quota usage queries run under the active account. Resumed sessions stay on the account that created them. Default uses your real home directory.",
+        "New sessions and plan-quota usage queries run under the active account. Resumed sessions stay on the account that created them. Default uses your real home directory. Each non-Default account also gets its own provider in the model picker; a newly added account appears there after a plugin reload.",
       accountsActiveBadge: "Active",
       accountsDefaultHint: "Uses your real home directory and existing agy sign-in.",
       accountsShadowHint: "Isolated shadow home; shares global skills and config.",
@@ -182,7 +182,7 @@ export const messages = defineTranslations({
       accountsScreenTitle: "账号",
       accountsSectionTitle: "Antigravity 账号",
       accountsIntro:
-        "新建会话和套餐用量查询使用当前激活的账号；恢复已有会话会继续使用创建它时的原账号。Default 使用你的真实主目录。",
+        "新建会话和套餐用量查询使用当前激活的账号；恢复已有会话会继续使用创建它时的原账号。Default 使用你的真实主目录。每个非 Default 账号还会在模型选择器中拥有独立的提供方入口；新增账号需重载插件后才会显示。",
       accountsActiveBadge: "当前使用",
       accountsDefaultHint: "使用你的真实主目录与现有 agy 登录状态。",
       accountsShadowHint: "独立影子主目录，共享全局技能与配置。",

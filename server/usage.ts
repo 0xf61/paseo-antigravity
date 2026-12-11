@@ -509,7 +509,10 @@ export class Usage {
     });
   }
 
-  registration(providerId: string = DEFAULT_PROVIDER_ID): UsageSourceRegistration {
+  registration(
+    providerId: string = DEFAULT_PROVIDER_ID,
+    pinned?: { id: string; name: string },
+  ): UsageSourceRegistration {
     const isCustom = providerId === CUSTOM_PROVIDER_ID;
     const toUsageAccount = (
       baseLaunch: ProviderLaunch,
@@ -540,7 +543,11 @@ export class Usage {
 
     return {
       id: providerId,
-      label: isCustom ? "Better Paseo Antigravity (Custom)" : "Better Paseo Antigravity",
+      label: isCustom
+        ? "Better Paseo Antigravity (Custom)"
+        : pinned
+          ? `Better Paseo Antigravity (${pinned.name})`
+          : "Better Paseo Antigravity",
       icon: "icon.svg",
       input,
       provider: providerId,
@@ -567,6 +574,7 @@ export class Usage {
         const hasMultipleAccounts = accounts.length > 1;
         if (
           !isCustom &&
+          !pinned &&
           scope.kind === "global" &&
           !hasExplicitLaunchHome &&
           !hasDirectoryArgs &&
@@ -586,12 +594,18 @@ export class Usage {
           });
         }
 
-        const resolved = resolveAccountEnv({
-          launchEnv: scope.launch.env,
-          sessionEnv: scope.kind === "session" ? scope.env : undefined,
-          sync: false,
-        });
-        return [toUsageAccount(scope.launch, resolved, hasMultipleAccounts)];
+        try {
+          const resolved = resolveAccountEnv({
+            launchEnv: scope.launch.env,
+            sessionEnv: scope.kind === "session" ? scope.env : undefined,
+            accountId: pinned?.id,
+            sync: false,
+          });
+          return [toUsageAccount(scope.launch, resolved, hasMultipleAccounts)];
+        } catch {
+          // A pinned account removed since plugin load leaves this source without an account.
+          return [];
+        }
       },
       fetch: async (value) => {
         await this.ensureSettingsLoaded();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -19,22 +19,16 @@ import {
   accountsSetActive,
   accountsSignIn,
 } from "../shared/accounts.ts";
+import { addAccount, setKeychainRuntime } from "../server/accounts.ts";
 import {
   MCP_LAZY_PROXY_DEFAULTS,
   STALL_RECOVERY_DEFAULTS,
   USAGE_QUOTA_DEFAULTS,
   type usageQuotaSettingsSchema,
 } from "../shared/settings.ts";
+import { posixOnly } from "./platform.ts";
 
-test("contribute registers shared host settings, usage, account RPCs, and default plus opt-in ACP providers", async (t) => {
-  const prevPaseoHome = process.env.PASEO_HOME;
-  const paseoHome = mkdtempSync(join(tmpdir(), "paseo-contribute-test-"));
-  process.env.PASEO_HOME = paseoHome;
-  t.after(() => {
-    if (prevPaseoHome === undefined) delete process.env.PASEO_HOME;
-    else process.env.PASEO_HOME = prevPaseoHome;
-    rmSync(paseoHome, { recursive: true, force: true });
-  });
+function createTestServer() {
   const providers: ProviderRegistration[] = [];
   const usageSources: UsageSourceRegistration[] = [];
   const registeredSettings: SettingsDefinition[] = [];
@@ -94,7 +88,30 @@ test("contribute registers shared host settings, usage, account RPCs, and defaul
     },
   ) as unknown as PluginServerContext;
 
-  const cleanup = contribute(server);
+  return {
+    server,
+    providers,
+    usageSources,
+    registeredSettings,
+    rpcHandlers,
+    getEmitUsageState: () => emitUsageState,
+    unsubscribedCount: () => unsubscribed,
+  };
+}
+
+test("contribute registers shared host settings, usage, account RPCs, and default plus opt-in ACP providers", async (t) => {
+  const prevPaseoHome = process.env.PASEO_HOME;
+  const paseoHome = mkdtempSync(join(tmpdir(), "paseo-contribute-test-"));
+  process.env.PASEO_HOME = paseoHome;
+  t.after(() => {
+    if (prevPaseoHome === undefined) delete process.env.PASEO_HOME;
+    else process.env.PASEO_HOME = prevPaseoHome;
+    rmSync(paseoHome, { recursive: true, force: true });
+  });
+  const mock = createTestServer();
+  const { providers, usageSources, registeredSettings, rpcHandlers } = mock;
+
+  const cleanup = contribute(mock.server);
   assert.deepEqual(
     registeredSettings.map((s) => ({ id: s.id, scope: s.scope, version: s.version })),
     [
@@ -172,7 +189,8 @@ test("contribute registers shared host settings, usage, account RPCs, and defaul
     await usageSource.discover({ kind: "session", provider: "other", env: {}, launch }),
     [],
   );
-  emitUsageState!({ status: "ready", revision: "rev-2", values: { enabled: false } });
+  const emitUsageState = mock.getEmitUsageState()!;
+  emitUsageState({ status: "ready", revision: "rev-2", values: { enabled: false } });
   assert.deepEqual(await usageSource.discover({ kind: "global", launch }), []);
   assert.deepEqual(await customUsageSource.discover({ kind: "global", launch }), []);
   for (const { id } of providers) {
@@ -187,15 +205,62 @@ test("contribute registers shared host settings, usage, account RPCs, and defaul
   }
   assert.equal((await usageSource.fetch(initialAccounts[0]!.input)).status, "unavailable");
   // Re-enabling advances input generation so host caches do not reuse disabled-state entries.
-  emitUsageState!({ status: "ready", revision: "rev-3", values: { enabled: true } });
+  emitUsageState({ status: "ready", revision: "rev-3", values: { enabled: true } });
   const reenabledAccounts = await usageSource.discover({ kind: "global", launch });
   assert.equal(reenabledAccounts.length, 1);
   assert.notDeepEqual(reenabledAccounts[0]!.input, initialAccounts[0]!.input);
 
   assert.equal(typeof cleanup, "function");
-  assert.equal(unsubscribed, 0);
+  assert.equal(mock.unsubscribedCount(), 0);
   await cleanup();
-  assert.equal(unsubscribed, 3);
+  assert.equal(mock.unsubscribedCount(), 3);
   // Disposed usage source never discovers or fetches.
   assert.deepEqual(await usageSource.discover({ kind: "global", launch }), []);
+});
+
+test("contribute registers a pinned provider and usage source per stored non-default account", posixOnly("shadow homes and accounts"), async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "paseo-contribute-pinned-test-"));
+  const realHome = join(root, "real-home");
+  const paseoHome = join(root, "paseo-home");
+  mkdirSync(realHome, { recursive: true });
+  mkdirSync(paseoHome, { recursive: true });
+  const prevPaseoHome = process.env.PASEO_HOME;
+  const prevHome = process.env.HOME;
+  process.env.PASEO_HOME = paseoHome;
+  if (process.platform !== "win32") process.env.HOME = realHome;
+  setKeychainRuntime({ platform: "linux", run: () => {} });
+  t.after(() => {
+    setKeychainRuntime(null);
+    if (prevPaseoHome === undefined) delete process.env.PASEO_HOME;
+    else process.env.PASEO_HOME = prevPaseoHome;
+    if (process.platform !== "win32") {
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  addAccount("nvm");
+
+  const mock = createTestServer();
+  const cleanup = contribute(mock.server);
+
+  assert.equal(mock.providers.length, 3);
+  const pinned = mock.providers.find(
+    (provider) => provider.id === "better-paseo-antigravity-account-nvm",
+  );
+  assert.ok(pinned);
+  assert.equal(pinned.label, "Better Paseo Antigravity (nvm)");
+  assert.match(pinned.description!, /Pinned to the "nvm" account/);
+  assert.deepEqual(pinned.command, ["agy", "acp", "--disable-telemetry"]);
+
+  assert.equal(mock.usageSources.length, 3);
+  const pinnedUsage = mock.usageSources.find(
+    (source) => source.id === "better-paseo-antigravity-account-nvm",
+  );
+  assert.ok(pinnedUsage);
+  assert.equal(pinnedUsage.label, "Better Paseo Antigravity (nvm)");
+  assert.deepEqual(pinnedUsage.providers, ["better-paseo-antigravity-account-nvm"]);
+
+  await cleanup();
 });

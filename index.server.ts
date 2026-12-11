@@ -5,6 +5,7 @@ import {
   accountsRemove,
   accountsSetActive,
   accountsSignIn,
+  DEFAULT_ACCOUNT_ID,
 } from "./shared/accounts";
 import { mcpLazyProxySettings, stallRecoverySettings, usageQuotaSettings } from "./shared/settings";
 import {
@@ -22,7 +23,7 @@ import {
   createRecoverySettingsStore,
   createUsageSettingsStore,
 } from "./server/settings-store";
-import { CUSTOM_PROVIDER_ID, provider } from "./server/provider";
+import { CUSTOM_PROVIDER_ID, DEFAULT_PROVIDER_ID, provider } from "./server/provider";
 import { Usage } from "./server/usage";
 
 export default function contribute(server: PluginServerContext) {
@@ -55,6 +56,27 @@ export default function contribute(server: PluginServerContext) {
       mcpProxyStore,
     }),
   );
+
+  // One pinned provider per stored non-default account, so each account has its own
+  // model-picker entry. Providers register at plugin load: a newly added account
+  // appears after a plugin reload.
+  for (const account of listAccounts()) {
+    if (account.id === DEFAULT_ACCOUNT_ID) continue;
+    const id = `${DEFAULT_PROVIDER_ID}-account-${account.id}`;
+    server.registerProvider(
+      provider({
+        id,
+        label: `Better Paseo Antigravity (${account.name})`,
+        description: `Pinned to the "${account.name}" account; follows that account regardless of the active account.`,
+        pinnedAccountId: account.id,
+        settingsStore,
+        mcpProxyStore,
+      }),
+    );
+    server.registerUsageSource(
+      usage.registration(id, { id: account.id, name: account.name }),
+    );
+  }
 
   server.handle(accountsList, () => ({
     active: readAccounts().active,

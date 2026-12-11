@@ -27,6 +27,7 @@ const pathListVariables = ["PATH", "SSL_CERT_DIR", "XDG_CONFIG_DIRS", "XDG_DATA_
 /** A host-owned cache identity, not a second cache or an authentication check. */
 export function createCatalogCacheKey(
   providerId = "better-paseo-antigravity",
+  accountId?: string,
 ): NonNullable<ProviderRegistration["getCatalogCacheKey"]> {
   return async ({ launch }) => {
     if (!launch || !isAbsolute(launch.command) || basename(launch.command) !== "agy" ||
@@ -46,9 +47,16 @@ export function createCatalogCacheKey(
         return undefined;
     }
 
-    // Resolve the active account's shadow HOME unless launch.env.HOME is explicitly
-    // overridden (so switching active accounts separates catalog discovery automatically).
-    const effectiveEnv = resolveAccountEnv({ launchEnv: launch.env, sync: false }).env;
+    // Resolve the pinned (or active) account's shadow HOME unless launch.env.HOME is
+    // explicitly overridden (so switching active accounts separates catalog discovery
+    // automatically, and pinned providers keep their own cache identity).
+    let effectiveEnv: Record<string, string>;
+    try {
+      effectiveEnv = resolveAccountEnv({ launchEnv: launch.env, accountId, sync: false }).env;
+    } catch {
+      // A pinned account removed since plugin load: fall back to per-target discovery.
+      return undefined;
+    }
     if (effectiveEnv.HOME && !isAbsolute(effectiveEnv.HOME)) return undefined;
 
     // Include ALL env values (not an authentication-variable allowlist). Sort by
